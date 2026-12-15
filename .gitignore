@@ -1,0 +1,28 @@
+# Local secrets and credentials
+.env
+.env.*
+!.env.example
+secrets.h
+*.pem
+*.key
+*.jks
+*.keystore
+# Dependencies, builds, caches and local state
+node_modules/
+target/
+dist/
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+backend/data/
+ml/models/
+*.mv.db
+*.trace.db
+*.log
+.idea/
+.vscode/
+.gradle/
+local.properties
+backend/src/main/resources/static/
