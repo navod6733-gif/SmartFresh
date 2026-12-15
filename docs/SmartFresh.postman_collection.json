@@ -1,0 +1,599 @@
+{
+  "info": {
+    "name": "SmartFresh Backend \u2013 API tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Run the numbered simulation folder in order. Optional live API tests require configuration. Local development only."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080/api"
+    },
+    {
+      "key": "password",
+      "value": "Local-test-123"
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "container_id",
+      "value": ""
+    },
+    {
+      "key": "food_id",
+      "value": ""
+    },
+    {
+      "key": "command_id",
+      "value": ""
+    },
+    {
+      "key": "movement_id",
+      "value": ""
+    },
+    {
+      "key": "today",
+      "value": ""
+    },
+    {
+      "key": "expiry",
+      "value": ""
+    },
+    {
+      "key": "barcode",
+      "value": "737628064502"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Simulation workflow \u2013 run in order",
+      "item": [
+        {
+          "name": "01 Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/health",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 Register test user",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth/register",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Test\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"email\",\"sf-\"+Date.now()+\"-\"+Math.floor(Math.random()*10000)+\"@example.test\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"token\",pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 Get container and server date",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/state",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const s=pm.response.json(); pm.collectionVariables.set(\"container_id\",s.containers[0].id); pm.collectionVariables.set(\"today\",s.today); const d=new Date(s.today+\"T12:00:00Z\"); d.setUTCDate(d.getUTCDate()+1); pm.collectionVariables.set(\"expiry\",d.toISOString().slice(0,10));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 Search reference catalog",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/catalog?q=oats",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Oats returned\",()=>pm.expect(pm.response.json().items[0].name).to.eql(\"Oats, dry\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 Register 500 g oats",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/food",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Oats\",\n  \"category\": \"Grains\",\n  \"container_id\": \"{{container_id}}\",\n  \"purchase_date\": \"{{today}}\",\n  \"expiry_date\": \"{{expiry}}\",\n  \"initial_g\": 500,\n  \"low_g\": 100,\n  \"kcal\": 389,\n  \"protein\": 16.9,\n  \"carbs\": 66.3,\n  \"fat\": 6.9,\n  \"nutrition_source\": \"Illustrative demo reference\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"food_id\",pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 Simulate DHT22",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/simulate/environment",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"temperature\": 29.5,\n  \"humidity\": 68\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "07 Queue 50 g dispensing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/dispense",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"food_id\": \"{{food_id}}\",\n  \"grams\": 50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"command_id\",pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 Simulate dispensing",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/dispense/{{command_id}}/simulate",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 Check 450 g and pending movement",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/state",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const s=pm.response.json(); pm.test(\"450 g remaining\",()=>pm.expect(s.foods[0].current_g).to.eql(450)); pm.test(\"Pending removal\",()=>pm.expect(s.movements[0].kind).to.eql(\"pending\")); pm.collectionVariables.set(\"movement_id\",s.movements[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 Confirm eaten",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/movement/{{movement_id}}/classify",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kind\": \"consumed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 Nutrition totals",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/nutrition?days=7",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "const n=pm.response.json().today; pm.test(\"194.5 kcal, 8.45 g protein\",()=>{pm.expect(n.kcal).to.be.closeTo(194.5,0.01);pm.expect(n.protein).to.be.closeTo(8.45,0.01);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12 New batch ML cold start",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/prediction/{{food_id}}",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Needs history\",()=>pm.expect(pm.response.json().mode).to.eql(\"insufficient_history\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13 Synthetic model sample",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/prediction/demo",
+            "description": ""
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Demo forecast\",()=>pm.expect(pm.response.json().remaining_g).to.be.at.least(0));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Optional individual tests",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/auth/login",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set(\"token\",pm.response.json().token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Barcode lookup (live network)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/lookup/barcode/{{barcode}}",
+            "description": "Set barcode variable to a real product barcode. Coverage varies."
+          },
+          "event": []
+        },
+        {
+          "name": "Image recognition (choose file)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{base_url}}/lookup/image",
+            "description": "Select your own JPEG/PNG/WebP under 5 MB. Configure Gemini credentials first.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Simulated weight",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/simulate/weight",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"food_id\": \"{{food_id}}\",\n  \"grams\": 400\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{base_url}}/settings",
+            "description": "",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"temp_max\": 32,\n  \"humidity_max\": 70,\n  \"calorie_goal\": 2000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "ML health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "http://localhost:8000/health",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Direct ML sample",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "http://localhost:8000/predict",
+            "description": "",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_g\": 650,\n  \"days_left\": 4,\n  \"history\": [\n    40,\n    60,\n    0,\n    50,\n    45,\n    30,\n    55,\n    0,\n    40,\n    60,\n    30,\n    55,\n    45,\n    50\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": []
+        }
+      ]
+    }
+  ]
+}
